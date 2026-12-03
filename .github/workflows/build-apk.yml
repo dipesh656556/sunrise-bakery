@@ -1,0 +1,42 @@
+name: Build APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Check signing password
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          if [ -z "$KS_PASS" ]; then echo "::error::Add the KS_PASS secret (Settings > Secrets and variables > Actions) and re-run this build."; exit 1; fi
+      - name: Build signed APK
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk ManakamanaStore-v1.${{ github.run_number }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ManakamanaStore-APK
+          path: ManakamanaStore-v1.${{ github.run_number }}.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: Manakamana Store v1.${{ github.run_number }}
+          body: Download the .apk below on your Android phone and install it.
+          files: ManakamanaStore-v1.${{ github.run_number }}.apk
