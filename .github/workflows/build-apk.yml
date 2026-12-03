@@ -22,6 +22,19 @@ jobs:
           KS_PASS: ${{ secrets.KS_PASS }}
         run: |
           if [ -z "$KS_PASS" ]; then echo "::error::Add the KS_PASS secret (Settings > Secrets and variables > Actions) and re-run this build."; exit 1; fi
+      - name: Create signing key (first run only)
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          if [ ! -f app/release.jks ]; then
+            keytool -genkeypair -keystore app/release.jks -storetype PKCS12 -alias manakamana -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Mata Manakamana Mai Store, L=Kapan, C=NP"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add app/release.jks
+            git commit -m "Add app signing key [skip ci]"
+            git push
+          fi
       - name: Build signed APK
         env:
           KS_PASS: ${{ secrets.KS_PASS }}
